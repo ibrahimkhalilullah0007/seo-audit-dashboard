@@ -8,6 +8,16 @@ Live demo: https://seo-audit-dashboard-eight.vercel.app
 
 A good audit answers three questions fast. How healthy is the site, what is broken, and what should be fixed first. This dashboard answers all three on one page. The health score is computed in code from the open issues, weighted by severity and by how many pages each issue touches, so the number always reflects the work still to do.
 
+## Customer journey
+
+For a marketer or site owner who wants to see site health clearly and choose the next fix with confidence.
+
+1. Start with the overall health gauge and the category gauges for Technical, Content, Links and Performance. Select a gauge or a severity chip to filter the issue list.
+2. Check the key numbers and the score history chart for pages audited, open issues, keywords in the top ten, average position and slow pages.
+3. Find the fix that matters first in the issue list, grouped by severity, with search, filters and sorting by severity, pages affected or quickest fix.
+4. Open an issue to read the plain language explanation, the recommended fix, the effort level and the exact pages affected with their scores.
+5. Review keyword trends and page level results, then export the filtered issues to CSV as a fix list. The demo reads a sample audit and every score is computed from that sample data.
+
 ## Key features
 
 1. A computed summary header with an overall health gauge plus category gauges for Technical, Content, Links and Performance. Selecting a gauge filters the issue list to that category.

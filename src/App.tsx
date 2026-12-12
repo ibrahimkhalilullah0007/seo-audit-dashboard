@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Gauge, HistoryChart, ScoreBar, SeverityBadge, Sparkline, StatCard } from "./components";
+import { HowItWorks } from "./journey";
 import {
   CATEGORIES,
   SEVERITIES,
@@ -38,6 +39,21 @@ export default function App() {
   const [keywordSearch, setKeywordSearch] = useState("");
   const [keywordSort, setKeywordSort] = useState<KeywordSortKey>("position");
   const [notice, setNotice] = useState("");
+  const issueSearchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.key !== "/") return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT"))
+        return;
+      event.preventDefault();
+      issueSearchRef.current?.focus();
+      issueSearchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const pageById = useMemo(() => new Map(samplePages.map((page) => [page.id, page])), []);
 
@@ -77,6 +93,24 @@ export default function App() {
 
   const issueFiltersActive = issueSearch.trim() !== "" || severityFilter !== "all" || categoryFilter !== "all";
 
+  function clearIssueFilters() {
+    setIssueSearch("");
+    setSeverityFilter("all");
+    setCategoryFilter("all");
+  }
+
+  const issueChips: { label: string; clear: () => void }[] = [
+    ...(issueSearch.trim() !== "" ? [{ label: `Search: ${issueSearch.trim()}`, clear: () => setIssueSearch("") }] : []),
+    ...(severityFilter !== "all"
+      ? [{ label: `Severity: ${severityLabel(severityFilter)}`, clear: () => setSeverityFilter("all") }]
+      : []),
+    ...(categoryFilter !== "all"
+      ? [{ label: `Category: ${categoryFilter}`, clear: () => setCategoryFilter("all") }]
+      : []),
+  ];
+
+  const selectedIssueIndex = filteredIssues.findIndex((issue) => issue.id === selectedIssue.id);
+
   return (
     <div className="page">
       <header className="hero">
@@ -102,16 +136,27 @@ export default function App() {
           >
             Export issues CSV
           </button>
-          {notice ? (
-            <p className="heroNotice" aria-live="polite">
-              {notice}
-            </p>
-          ) : null}
         </div>
       </header>
 
       <main className="layout">
-        <section className="panel summaryPanel" aria-label="Audit summary">
+        <HowItWorks />
+        <nav className="sectionNav" aria-label="Audit sections">
+          <span className="sectionNavLabel">On this page</span>
+          <a href="#auditSummary">Summary</a>
+          <a href="#auditIssues">Issues</a>
+          <a href="#auditKeywords">Keywords</a>
+          <a href="#auditPages">Pages</a>
+          <button
+            type="button"
+            className="sectionNavPrimary"
+            onClick={exportIssues}
+            disabled={filteredIssues.length === 0}
+          >
+            Export issues CSV
+          </button>
+        </nav>
+        <section className="panel summaryPanel anchorSection" id="auditSummary" aria-label="Audit summary">
           <div className="gaugeColumn">
             <p className="labLabel">Health gauge</p>
             <Gauge score={summary.overall} label="Overall health" size="large" />
@@ -198,7 +243,7 @@ export default function App() {
           <HistoryChart points={history} />
         </section>
 
-        <section className="panel" aria-label="Audit issues">
+        <section className="panel anchorSection" id="auditIssues" aria-label="Audit issues">
           <div className="panelHead">
             <div>
               <h2>Issues to fix</h2>
@@ -207,8 +252,12 @@ export default function App() {
           </div>
           <div className="toolbar">
             <label className="searchField">
-              Search issues
+              Search issues{" "}
+              <span className="shortcutHint">
+                Press <kbd>/</kbd> to jump here
+              </span>
               <input
+                ref={issueSearchRef}
                 type="search"
                 value={issueSearch}
                 onChange={(event) => setIssueSearch(event.target.value)}
@@ -252,20 +301,26 @@ export default function App() {
           </div>
           <p className="resultLine" aria-live="polite">
             Showing {filteredIssues.length} of {sampleIssues.length} issues.
-            {issueFiltersActive ? (
-              <button
-                type="button"
-                className="textButton"
-                onClick={() => {
-                  setIssueSearch("");
-                  setSeverityFilter("all");
-                  setCategoryFilter("all");
-                }}
-              >
-                Clear filters
-              </button>
-            ) : null}
           </p>
+          {issueFiltersActive ? (
+            <div className="filterChips" aria-label="Active issue filters">
+              <span className="filterChipsLabel">Active filters</span>
+              {issueChips.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  className="filterChip"
+                  onClick={chip.clear}
+                  aria-label={`Remove filter ${chip.label}`}
+                >
+                  {chip.label} <span aria-hidden="true">×</span>
+                </button>
+              ))}
+              <button type="button" className="filterChip filterChipClear" onClick={clearIssueFilters}>
+                Clear all
+              </button>
+            </div>
+          ) : null}
 
           <div className="issuesGrid">
             <div className="issueGroups">
@@ -337,11 +392,38 @@ export default function App() {
                 Severity {severityLabel(selectedIssue.severity).toLowerCase()} issues are weighted heaviest in the
                 overall score, so clearing this one moves the gauge most.
               </p>
+              <div className="issuePager">
+                <button
+                  type="button"
+                  disabled={selectedIssueIndex <= 0}
+                  onClick={() => setSelectedIssueId(filteredIssues[selectedIssueIndex - 1].id)}
+                >
+                  Previous issue
+                </button>
+                <p aria-live="polite">
+                  {selectedIssueIndex >= 0
+                    ? `Issue ${selectedIssueIndex + 1} of ${filteredIssues.length} in this list`
+                    : "This issue sits outside the current filters"}
+                </p>
+                {selectedIssueIndex >= 0 ? (
+                  <button
+                    type="button"
+                    disabled={selectedIssueIndex >= filteredIssues.length - 1}
+                    onClick={() => setSelectedIssueId(filteredIssues[selectedIssueIndex + 1].id)}
+                  >
+                    Next issue
+                  </button>
+                ) : (
+                  <button type="button" onClick={clearIssueFilters}>
+                    Clear filters
+                  </button>
+                )}
+              </div>
             </aside>
           </div>
         </section>
 
-        <section className="panel" aria-label="Keyword rankings">
+        <section className="panel anchorSection" id="auditKeywords" aria-label="Keyword rankings">
           <div className="panelHead">
             <div>
               <h2>Keyword rankings</h2>
@@ -433,7 +515,7 @@ export default function App() {
           )}
         </section>
 
-        <section className="panel" aria-label="Audited pages">
+        <section className="panel anchorSection" id="auditPages" aria-label="Audited pages">
           <div className="panelHead">
             <div>
               <h2>Page level results</h2>
@@ -527,6 +609,14 @@ export default function App() {
           </p>
         </footer>
       </main>
+      {notice ? (
+        <div className="toast" role="status">
+          <p>{notice}</p>
+          <button type="button" onClick={() => setNotice("")}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
