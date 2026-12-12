@@ -1,6 +1,6 @@
 import { scoreBand, scoreWord, severityLabel, type AuditHistoryPoint, type Severity } from "./model";
 
-const bandColors = { strong: "#12805c", fair: "#c98a1b", weak: "#c2452d" } as const;
+const bandColors = { strong: "#047857", fair: "#b45309", weak: "#dc2626" } as const;
 
 export function Gauge(props: { score: number; label: string; size?: "large" | "small" }) {
   const size = props.size ?? "small";
@@ -20,7 +20,7 @@ export function Gauge(props: { score: number; label: string; size?: "large" | "s
           cy="64"
           r={radius}
           fill="none"
-          stroke="#e6e2f2"
+          stroke="#d1fae5"
           strokeWidth="13"
           strokeLinecap="round"
           strokeDasharray={`${arcLength} ${circumference}`}
@@ -63,7 +63,7 @@ export function Sparkline(props: { trend: number[]; label: string }) {
   });
   const last = points[points.length - 1].split(",");
   const improving = props.trend[props.trend.length - 1] <= props.trend[0];
-  const color = improving ? "#12805c" : "#c2452d";
+  const color = improving ? "#059669" : "#dc2626";
   return (
     <svg
       className="sparkline"
@@ -122,18 +122,18 @@ export function HistoryChart({ points }: { points: AuditHistoryPoint[] }) {
       role="img"
       aria-label={`Audit score history rising from ${points[0].score} to ${points[points.length - 1].score}`}
     >
-      <polygon points={area} fill="rgba(91, 75, 196, 0.14)" />
+      <polygon points={area} fill="rgba(5, 150, 105, 0.14)" />
       <polyline
         points={line}
         fill="none"
-        stroke="#5b4bc4"
+        stroke="#059669"
         strokeWidth="3"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
       {coords.map((point) => (
         <g key={point.label}>
-          <circle cx={point.x} cy={point.y} r="5" fill="#ffffff" stroke="#5b4bc4" strokeWidth="3" />
+          <circle cx={point.x} cy={point.y} r="5" fill="#ffffff" stroke="#059669" strokeWidth="3" />
           <text x={point.x} y={point.y - 12} textAnchor="middle" className="chartValue">
             {point.score}
           </text>

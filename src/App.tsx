@@ -112,41 +112,45 @@ export default function App() {
 
       <main className="layout">
         <section className="panel summaryPanel" aria-label="Audit summary">
-          <div className="summaryMain">
+          <div className="gaugeColumn">
+            <p className="labLabel">Health gauge</p>
             <Gauge score={summary.overall} label="Overall health" size="large" />
+            <div className="severityChips">
+              {SEVERITIES.map((severity) => (
+                <button
+                  key={severity.value}
+                  type="button"
+                  className={`severityChip chip-${severity.value} ${severityFilter === severity.value ? "active" : ""}`}
+                  onClick={() => setSeverityFilter(severityFilter === severity.value ? "all" : severity.value)}
+                >
+                  <strong>{summary.severityCounts[severity.value]}</strong> {severity.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="findingsColumn">
             <div className="summaryText">
+              <p className="labLabel">Findings summary</p>
               <h2>Site health at a glance</h2>
               <p>
                 The overall score starts at 100 and loses points for every open issue. Severe issues cost more, and
                 issues touching many pages cost more than issues touching one page. Fix the critical items first and the
                 score follows.
               </p>
-              <div className="severityChips">
-                {SEVERITIES.map((severity) => (
-                  <button
-                    key={severity.value}
-                    type="button"
-                    className={`severityChip chip-${severity.value} ${severityFilter === severity.value ? "active" : ""}`}
-                    onClick={() => setSeverityFilter(severityFilter === severity.value ? "all" : severity.value)}
-                  >
-                    <strong>{summary.severityCounts[severity.value]}</strong> {severity.label}
-                  </button>
-                ))}
-              </div>
             </div>
-          </div>
-          <div className="categoryGauges">
-            {CATEGORIES.map((category) => (
-              <button
-                key={category}
-                type="button"
-                className={`categoryGauge ${categoryFilter === category ? "active" : ""}`}
-                onClick={() => setCategoryFilter(categoryFilter === category ? "all" : category)}
-                aria-label={`Filter issues to ${category}`}
-              >
-                <Gauge score={summary.categoryScores[category]} label={category} />
-              </button>
-            ))}
+            <div className="categoryGauges">
+              {CATEGORIES.map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  className={`categoryGauge ${categoryFilter === category ? "active" : ""}`}
+                  onClick={() => setCategoryFilter(categoryFilter === category ? "all" : category)}
+                  aria-label={`Filter issues to ${category}`}
+                >
+                  <Gauge score={summary.categoryScores[category]} label={category} />
+                </button>
+              ))}
+            </div>
           </div>
         </section>
 
