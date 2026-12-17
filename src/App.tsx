@@ -166,6 +166,7 @@ export default function App() {
                   key={severity.value}
                   type="button"
                   className={`severityChip chip-${severity.value} ${severityFilter === severity.value ? "active" : ""}`}
+                  aria-pressed={severityFilter === severity.value}
                   onClick={() => setSeverityFilter(severityFilter === severity.value ? "all" : severity.value)}
                 >
                   <strong>{summary.severityCounts[severity.value]}</strong> {severity.label}
@@ -190,6 +191,7 @@ export default function App() {
                   type="button"
                   className={`categoryGauge ${categoryFilter === category ? "active" : ""}`}
                   onClick={() => setCategoryFilter(categoryFilter === category ? "all" : category)}
+                  aria-pressed={categoryFilter === category}
                   aria-label={`Filter issues to ${category}`}
                 >
                   <Gauge score={summary.categoryScores[category]} label={category} />
@@ -345,6 +347,7 @@ export default function App() {
                             <button
                               type="button"
                               className={`issueCard ${selectedIssue.id === issue.id ? "active" : ""}`}
+                              aria-pressed={selectedIssue.id === issue.id}
                               onClick={() => setSelectedIssueId(issue.id)}
                             >
                               <span className="issueCardTop">

@@ -116,9 +116,16 @@ export interface DashboardSummary {
 export function summarise(pages: PageAudit[], issues: AuditIssue[], keywords: Keyword[]): DashboardSummary {
   const severityCounts: Record<Severity, number> = { critical: 0, high: 0, medium: 0, low: 0 };
   for (const issue of issues) severityCounts[issue.severity] += 1;
+  const knownPageIds = new Set(pages.map((page) => page.id));
   const affected = new Set<string>();
-  for (const issue of issues) for (const pageId of issue.pageIds) affected.add(pageId);
-  const positions = keywords.map((keyword) => keyword.trend[keyword.trend.length - 1]);
+  for (const issue of issues) {
+    for (const pageId of issue.pageIds) {
+      if (knownPageIds.has(pageId)) affected.add(pageId);
+    }
+  }
+  const positions = keywords
+    .map((keyword) => keyword.trend[keyword.trend.length - 1])
+    .filter((position): position is number => Number.isFinite(position));
   const categoryScores = Object.fromEntries(
     CATEGORIES.map((category) => [category, categoryScore(category, issues, pages.length)]),
   ) as Record<IssueCategory, number>;
@@ -145,15 +152,20 @@ export function summarise(pages: PageAudit[], issues: AuditIssue[], keywords: Ke
 }
 
 export function keywordChange(keyword: Keyword): number {
+  if (keyword.trend.length < 2) return 0;
   const current = keyword.trend[keyword.trend.length - 1];
   const fourWeeksAgo = keyword.trend[Math.max(0, keyword.trend.length - 5)];
+  if (!Number.isFinite(current) || !Number.isFinite(fourWeeksAgo)) return 0;
   // A positive result means the position improved, since lower ranks higher.
   return fourWeeksAgo - current;
 }
 
 function csvCell(value: string | number): string {
-  const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  const raw = String(value);
+  // A leading equals, plus, minus or at sign can be read as a formula when
+  // the file opens in a spreadsheet, so plain text gets a leading apostrophe.
+  const text = /^[=+\-@\t\r]/.test(raw.trimStart()) ? "'" + raw : raw;
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 export function issuesToCsv(issues: AuditIssue[], pages: PageAudit[]): string {
@@ -197,9 +209,17 @@ export function filterIssues(
     return `${issue.title} ${issue.description} ${issue.category}`.toLowerCase().includes(query);
   });
   return [...rows].sort((a, b) => {
-    if (filters.sort === "affected") return b.pageIds.length - a.pageIds.length;
-    if (filters.sort === "effort") return effortRank[a.effort] - effortRank[b.effort];
-    return severityRank[a.severity] - severityRank[b.severity] || b.pageIds.length - a.pageIds.length;
+    if (filters.sort === "affected") {
+      return b.pageIds.length - a.pageIds.length || a.title.localeCompare(b.title);
+    }
+    if (filters.sort === "effort") {
+      return effortRank[a.effort] - effortRank[b.effort] || b.pageIds.length - a.pageIds.length;
+    }
+    return (
+      severityRank[a.severity] - severityRank[b.severity] ||
+      b.pageIds.length - a.pageIds.length ||
+      a.title.localeCompare(b.title)
+    );
   });
 }
 
@@ -214,10 +234,11 @@ export function filterPages(
     return `${page.path} ${page.title}`.toLowerCase().includes(query);
   });
   return [...rows].sort((a, b) => {
-    if (filters.sort === "scoreDesc") return b.score - a.score;
-    if (filters.sort === "load") return b.loadSeconds - a.loadSeconds;
-    if (filters.sort === "words") return b.wordCount - a.wordCount;
-    return a.score - b.score;
+    const byPath = a.path.localeCompare(b.path);
+    if (filters.sort === "scoreDesc") return b.score - a.score || byPath;
+    if (filters.sort === "load") return b.loadSeconds - a.loadSeconds || byPath;
+    if (filters.sort === "words") return b.wordCount - a.wordCount || byPath;
+    return a.score - b.score || byPath;
   });
 }
 
@@ -227,8 +248,15 @@ export function filterKeywords(keywords: Keyword[], filters: { search: string; s
     (keyword) => !query || `${keyword.term} ${keyword.landingPage}`.toLowerCase().includes(query),
   );
   return [...rows].sort((a, b) => {
-    if (filters.sort === "volume") return b.monthlyVolume - a.monthlyVolume;
-    if (filters.sort === "change") return keywordChange(b) - keywordChange(a);
-    return a.trend[a.trend.length - 1] - b.trend[b.trend.length - 1];
+    const byTerm = a.term.localeCompare(b.term);
+    if (filters.sort === "volume") return b.monthlyVolume - a.monthlyVolume || byTerm;
+    if (filters.sort === "change") return keywordChange(b) - keywordChange(a) || byTerm;
+    const positionA = a.trend[a.trend.length - 1];
+    const positionB = b.trend[b.trend.length - 1];
+    // A keyword with no trend yet sorts after every ranked keyword.
+    if (!Number.isFinite(positionA) && !Number.isFinite(positionB)) return byTerm;
+    if (!Number.isFinite(positionA)) return 1;
+    if (!Number.isFinite(positionB)) return -1;
+    return positionA - positionB || byTerm;
   });
 }

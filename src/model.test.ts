@@ -127,6 +127,52 @@ describe("csv export", () => {
     expect(csv.split("\n")).toHaveLength(sampleIssues.length + 1);
     expect(csv).toContain("Pages affected");
   });
+
+  it("quotes commas and quotes, and keeps formula looking text as plain text", () => {
+    const csv = issuesToCsv(
+      [
+        makeIssue({
+          title: 'Missing "alt", text',
+          recommendation: "=SUM(A1:A9) is not a fix, write real alt text",
+        }),
+      ],
+      samplePages,
+    );
+    expect(csv).toContain('"Missing ""alt"", text"');
+    expect(csv).toContain('"\'=SUM(A1:A9) is not a fix, write real alt text"');
+  });
+});
+
+describe("edge cases", () => {
+  it("counts only affected pages that exist in the audit", () => {
+    const summary = summarise(
+      samplePages.slice(0, 2),
+      [makeIssue({ pageIds: [samplePages[0].id, "missing-page", samplePages[0].id] })],
+      [],
+    );
+    expect(summary.affectedPages).toBe(1);
+    expect(summary.averagePosition).toBe(0);
+  });
+
+  it("handles a keyword with no trend yet", () => {
+    const fresh = { id: "fresh", term: "fresh term", monthlyVolume: 10, difficulty: 5, landingPage: "/", trend: [] };
+    const ranked = { ...fresh, id: "ranked", term: "ranked term", trend: [12, 9] };
+    expect(keywordChange(fresh)).toBe(0);
+    const rows = filterKeywords([fresh, ranked], { search: "", sort: "position" });
+    expect(rows.map((keyword) => keyword.id)).toEqual(["ranked", "fresh"]);
+    const summary = summarise([], [], [fresh, ranked]);
+    expect(summary.averagePosition).toBe(9);
+    expect(summary.keywordsInTopTen).toBe(1);
+  });
+
+  it("breaks sort ties in a stable readable order", () => {
+    const issues = [
+      makeIssue({ id: "b", title: "Beta issue", pageIds: ["p01", "p02"] }),
+      makeIssue({ id: "a", title: "Alpha issue", pageIds: ["p03", "p04"] }),
+    ];
+    const rows = filterIssues(issues, { search: "", severity: "all", category: "all", sort: "affected" });
+    expect(rows.map((issue) => issue.title)).toEqual(["Alpha issue", "Beta issue"]);
+  });
 });
 
 describe("sample data integrity", () => {

@@ -68,6 +68,13 @@ Unit tests cover the scoring model, summary maths, keyword change, page status b
 npm test
 ```
 
+## Quality notes
+
+1. The CSV export quotes commas and quotation marks correctly, and text that could be read as a spreadsheet formula is kept as plain text when the file opens.
+2. Summary maths stays honest with incomplete data. Affected pages count only pages present in the audit, and a keyword with no ranking trend yet sorts after ranked keywords instead of breaking the average.
+3. Filter chips, category gauges and issue cards expose their pressed state, so the active choice is clear with a keyboard or screen reader and not by colour alone.
+4. Sorting breaks ties by title, path or term, so equal rows always appear in the same readable order.
+
 ## Honest limitations
 
 1. The public demo runs on an invented sample audit. It does not crawl real websites, and the rankings are sample numbers.
